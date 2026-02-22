@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🏯 東証 株価監視アプリ</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;600;700&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Noto Sans JP',sans-serif;background:#0d1117;color:#c9d1d9;min-height:100vh}
+  .header{background:linear-gradient(135deg,#161b22,#1a1e2e);border-bottom:1px solid #30363d;padding:14px 20px;display:flex;align-items:center;justify-content:space-between}
+  .header h1{font-size:19px;font-weight:700;color:#f0f6fc}.header h1 span{color:#e94560}
+  .badge{padding:4px 14px;border-radius:20px;font-size:13px;font-weight:600}
+  .badge-off{background:#30363d;color:#8b949e}.badge-on{background:#1b4332;color:#52c41a}
+  .container{max-width:1100px;margin:0 auto;padding:16px}
+  .btn-bar{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .btn{padding:8px 18px;border:none;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;color:#fff;font-family:inherit;transition:all .15s}
+  .btn:hover{filter:brightness(1.15)}.btn:active{transform:scale(.97)}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .btn-accent{background:#e94560}.btn-blue{background:#1f6feb}.btn-green{background:#238636}.btn-red{background:#8b2020}.btn-def{background:#21262d;border:1px solid #30363d;color:#c9d1d9}
+  .spacer{flex:1}
+  .card{background:#161b22;border:1px solid #30363d;border-radius:8px;overflow-x:auto;margin-bottom:14px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  thead th{background:#1c2333;color:#8b949e;font-weight:600;padding:10px;text-align:left;border-bottom:1px solid #30363d;white-space:nowrap;font-size:12px}
+  tbody td{padding:9px 10px;border-bottom:1px solid #21262d;white-space:nowrap}
+  tbody tr:hover{background:#1c2128}
+  .up{color:#3fb950}.down{color:#f85149}.flat{color:#8b949e}
+  .tag{display:inline-block;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:600;background:#1b4332;color:#3fb950;margin-right:3px}
+  .btn-sm{padding:4px 8px;border:none;border-radius:4px;font-size:11px;cursor:pointer;font-family:inherit}
+  .btn-edit{background:#1f6feb33;color:#58a6ff}.btn-edit:hover{background:#1f6feb55}
+  .btn-del{background:#f8514933;color:#f85149}.btn-del:hover{background:#f8514955}
+  .empty{text-align:center;padding:40px;color:#484f58;font-size:14px}
+  .log-box{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:12px}
+  .log-box h3{font-size:13px;color:#8b949e;margin-bottom:8px}
+  .log-content{background:#0d1117;border-radius:6px;padding:10px;height:150px;overflow-y:auto;font-family:Menlo,Consolas,monospace;font-size:12px;color:#7d8590;line-height:1.7}
+  .overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:100;justify-content:center;align-items:center}
+  .overlay.active{display:flex}
+  .modal{background:#161b22;border:1px solid #30363d;border-radius:12px;width:460px;max-height:90vh;overflow-y:auto;padding:24px}
+  .modal h2{font-size:18px;font-weight:700;margin-bottom:20px;color:#f0f6fc}
+  .modal h2 span{color:#e94560}
+  .fg{margin-bottom:12px}.fg label{display:block;font-size:12px;color:#8b949e;margin-bottom:4px;font-weight:600}
+  .fg input[type=text],.fg input[type=number]{width:100%;background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:8px 12px;color:#c9d1d9;font-size:14px;font-family:inherit;outline:none;box-sizing:border-box}
+  .fg input:focus{border-color:#e94560}
+  .divider{border-top:1px solid #30363d;margin:18px 0;padding-top:12px;color:#e94560;font-weight:700;font-size:13px}
+  .checks{display:flex;gap:16px;flex-wrap:wrap;margin:12px 0}
+  .checks label{display:flex;align-items:center;gap:6px;font-size:13px;color:#c9d1d9;cursor:pointer}
+  .checks input[type=checkbox]{accent-color:#e94560;width:16px;height:16px}
+  .modal-btns{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+  .footer{text-align:center;padding:16px 0 8px;color:#30363d;font-size:11px}
+  @media(max-width:700px){.container{padding:10px}.modal{width:95%;margin:10px}}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🏯 <span>東証</span> 株価監視アプリ</h1>
+  <div id="badge" class="badge badge-off">⏹ 停止中</div>
+</div>
+
+<div class="container">
+  <div class="btn-bar">
+    <button class="btn btn-accent" onclick="openAdd()">＋ 銘柄追加</button>
+    <button class="btn btn-blue" id="checkBtn" onclick="manualCheck()" disabled>🔄 手動チェック</button>
+    <div class="spacer"></div>
+    <button class="btn btn-green" id="startBtn" onclick="startMonitor()">▶ 自動監視</button>
+    <button class="btn btn-red" id="stopBtn" onclick="stopMonitor()" style="display:none">⏹ 停止</button>
+  </div>
+
+  <div class="card">
+    <table>
+      <thead><tr>
+        <th>コード</th><th>銘柄名</th><th>現在値</th><th>前日比</th>
+        <th>下限</th><th>上限</th><th>下落率</th><th>テクニカル</th><th>状態</th><th>操作</th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div id="emptyMsg" class="empty">銘柄が登録されていません。「＋ 銘柄追加」から登録してください。</div>
+  </div>
+
+  <div class="log-box">
+    <h3>📋 ログ</h3>
+    <div id="logDiv" class="log-content"><span style="color:#484f58">まだログはありません</span></div>
+  </div>
+  <div class="footer">株価データはYahoo Finance経由（15〜20分遅延あり）・投資判断は自己責任で</div>
+</div>
+
+<!-- Modal -->
+<div id="overlay" class="overlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <h2 id="mTitle"><span>＋</span> 銘柄追加</h2>
+    <div class="fg"><label>証券コード（例: 7203）</label><input type="text" id="fTicker" placeholder="7203"></div>
+    <div class="fg"><label>銘柄名（空欄なら自動取得）</label><input type="text" id="fName" placeholder="トヨタ自動車"></div>
+    <div class="divider">━━ アラート設定 ━━</div>
+    <div class="fg"><label>下限価格（0=無効）</label><input type="number" id="fPB" value="0"></div>
+    <div class="fg"><label>上限価格（0=無効）</label><input type="number" id="fPA" value="0"></div>
+    <div class="fg"><label>下落率アラート（%）例: -3</label><input type="number" id="fDrop" value="-3" step="0.5"></div>
+    <div class="fg"><label>RSI閾値（0=無効）</label><input type="number" id="fRSI" value="30"></div>
+    <div class="checks">
+      <label><input type="checkbox" id="fVWAP" checked> VWAP</label>
+      <label><input type="checkbox" id="fGC" checked> ゴールデンクロス</label>
+      <label><input type="checkbox" id="fBB" checked> ボリンジャー</label>
+    </div>
+    <div class="fg"><label>出来高急増（倍率、0=無効）</label><input type="number" id="fVol" value="2" step="0.5"></div>
+    <input type="hidden" id="fIdx" value="-1">
+    <div class="modal-btns">
+      <button class="btn btn-def" onclick="closeModal()">キャンセル</button>
+      <button class="btn btn-accent" onclick="saveStock()">💾 保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+//  State
+// ============================================================
+const STORAGE = 'tse-monitor-v3';
+let watchlist = JSON.parse(localStorage.getItem(STORAGE) || '[]');
+let logs = [];
+let monitoring = false;
+let intervalId = null;
+let checking = false;
+let alertedToday = {};
+
+function persist() { localStorage.setItem(STORAGE, JSON.stringify(watchlist)); }
+function addLog(msg) {
+  const ts = new Date().toLocaleTimeString('ja-JP');
+  logs.push(`[${ts}] ${msg}`);
+  if (logs.length > 200) logs.shift();
+  const d = document.getElementById('logDiv');
+  d.innerHTML = logs.map(l => l
+    .replace(/🚨/g, '<span style="color:#f85149">🚨</span>')
+    .replace(/✅/g, '<span style="color:#3fb950">✅</span>')
+    .replace(/✉️/g, '<span style="color:#58a6ff">✉️</span>')
+  ).join('<br>');
+  d.scrollTop = d.scrollHeight;
+}
+
+// ============================================================
+//  Yahoo Finance API (cors proxy)
+// ============================================================
+async function fetchPrice(ticker) {
+  const code = ticker.replace('.T', '');
+  const symbol = code + '.T';
+  // Use Yahoo Finance v8 chart API via public CORS proxies
+  const urls = [
+    `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?interval=1d&range=3mo`,
+    `https://query2.finance.yahoo.com/v8/finance/chart/${symbol}?interval=1d&range=3mo`,
+  ];
+
+  for (const url of urls) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) continue;
+      const json = await res.json();
+      const result = json?.chart?.result?.[0];
+      if (!result) continue;
+
+      const meta = result.meta;
+      const quotes = result.indicators?.quote?.[0];
+      if (!meta || !quotes) continue;
+
+      const closes = quotes.close.filter(v => v != null);
+      const volumes = quotes.volume.filter(v => v != null);
+      const highs = quotes.high.filter(v => v != null);
+      const lows = quotes.low.filter(v => v != null);
+
+      if (closes.length < 2) continue;
+
+      const cur = closes[closes.length - 1];
+      const prev = closes[closes.length - 2];
+      const chg = ((cur - prev) / prev) * 100;
+
+      return {
+        name: meta.shortName || meta.symbol || symbol,
+        price: Math.round(cur * 10) / 10,
+        change_pct: Math.round(chg * 100) / 100,
+        prev_close: prev,
+        high: highs[highs.length - 1],
+        low: lows[lows.length - 1],
+        volume: volumes[volumes.length - 1],
+        closes: closes,
+        volumes: volumes,
+        highs: highs,
+        lows: lows,
+      };
+    } catch (e) {
+      continue;
+    }
+  }
+  return null;
+}
+
+// ============================================================
+//  Alert Logic (with full history data)
+// ============================================================
+function checkAlerts(item, d) {
+  const alerts = [];
+  const s = item.alert_settings || {};
+  const name = item.name || item.ticker;
+  const cur = d.price;
+  const chg = d.change_pct;
+  const closes = d.closes || [];
+
+  // Price alerts
+  if (s.alert_price_below > 0 && cur <= s.alert_price_below)
+    alerts.push(`💰 指値（下限）| ${name} ¥${cur.toLocaleString()} ≤ ¥${s.alert_price_below.toLocaleString()}`);
+  if (s.alert_price_above > 0 && cur >= s.alert_price_above)
+    alerts.push(`💰 指値（上限）| ${name} ¥${cur.toLocaleString()} ≥ ¥${s.alert_price_above.toLocaleString()}`);
+
+  // Drop
+  if (s.alert_drop_pct < 0 && chg <= s.alert_drop_pct)
+    alerts.push(`🔻 急落 ${chg.toFixed(2)}% | ${name} ¥${cur.toLocaleString()}`);
+
+  // RSI
+  if (s.alert_rsi > 0 && closes.length >= 15) {
+    const rsi = calcRSI(closes, 14);
+    if (rsi !== null && rsi <= s.alert_rsi)
+      alerts.push(`📊 RSI ${rsi.toFixed(1)} | ${name} ¥${cur.toLocaleString()}`);
+  }
+
+  // VWAP
+  if (s.alert_vwap && closes.length >= 5 && d.volumes && d.highs && d.lows) {
+    const vwap = calcVWAP(d.highs, d.lows, closes, d.volumes);
+    if (vwap > 0) {
+      const dev = ((cur - vwap) / vwap) * 100;
+      if (dev < -1.5)
+        alerts.push(`📉 VWAP下抜け ${dev.toFixed(2)}% | ${name} ¥${cur.toLocaleString()}`);
+    }
+  }
+
+  // Golden Cross
+  if (s.alert_golden_cross && closes.length >= 27) {
+    const ma5 = calcMA(closes, 5);
+    const ma25 = calcMA(closes, 25);
+    if (ma5.length >= 2 && ma25.length >= 2) {
+      const prev5 = ma5[ma5.length - 2], cur5 = ma5[ma5.length - 1];
+      const prev25 = ma25[ma25.length - 2], cur25 = ma25[ma25.length - 1];
+      if (prev5 <= prev25 && cur5 > cur25)
+        alerts.push(`✨ ゴールデンクロス | ${name} ¥${cur.toLocaleString()}`);
+    }
+  }
+
+  // Bollinger
+  if (s.alert_bollinger && closes.length >= 22) {
+    const bb = calcBollinger(closes, 20, 2);
+    if (bb && cur <= bb.lower)
+      alerts.push(`📈 ボリンジャー下限 | ${name} ¥${cur.toLocaleString()}`);
+  }
+
+  // Volume spike
+  if (s.alert_volume_spike > 0 && d.volumes && d.volumes.length >= 10) {
+    const vols = d.volumes;
+    const avg = vols.slice(-10, -1).reduce((a, b) => a + b, 0) / 9;
+    const latest = vols[vols.length - 1];
+    if (avg > 0 && latest / avg >= s.alert_volume_spike)
+      alerts.push(`📊 出来高 ${(latest / avg).toFixed(1)}倍 | ${name} ¥${cur.toLocaleString()}`);
+  }
+
+  return alerts;
+}
+
+// ─── Technical Indicators ───
+function calcRSI(closes, period) {
+  if (closes.length < period + 1) return null;
+  let gains = 0, losses = 0;
+  for (let i = closes.length - period; i < closes.length; i++) {
+    const diff = closes[i] - closes[i - 1];
+    if (diff > 0) gains += diff; else losses -= diff;
+  }
+  if (losses === 0) return 100;
+  const rs = (gains / period) / (losses / period);
+  return 100 - 100 / (1 + rs);
+}
+
+function calcMA(closes, period) {
+  const result = [];
+  for (let i = period - 1; i < closes.length; i++) {
+    let sum = 0;
+    for (let j = i - period + 1; j <= i; j++) sum += closes[j];
+    result.push(sum / period);
+  }
+  return result;
+}
+
+function calcVWAP(highs, lows, closes, volumes) {
+  let cumTPV = 0, cumV = 0;
+  for (let i = 0; i < closes.length; i++) {
+    const tp = (highs[i] + lows[i] + closes[i]) / 3;
+    cumTPV += tp * volumes[i];
+    cumV += volumes[i];
+  }
+  return cumV > 0 ? cumTPV / cumV : 0;
+}
+
+function calcBollinger(closes, period, std) {
+  if (closes.length < period) return null;
+  const slice = closes.slice(-period);
+  const mean = slice.reduce((a, b) => a + b, 0) / period;
+  const variance = slice.reduce((a, b) => a + (b - mean) ** 2, 0) / period;
+  const sd = Math.sqrt(variance);
+  return { upper: mean + std * sd, middle: mean, lower: mean - std * sd };
+}
+
+// ============================================================
+//  Check Cycle
+// ============================================================
+async function runCheck() {
+  if (checking) return;
+  checking = true;
+  document.getElementById('checkBtn').disabled = true;
+  document.getElementById('checkBtn').textContent = '⏳ 取得中...';
+  addLog('🔄 株価チェック中...');
+
+  let allAlerts = [];
+  const today = new Date().toISOString().slice(0, 10);
+
+  for (let i = 0; i < watchlist.length; i++) {
+    const item = watchlist[i];
+    item.status = '取得中...';
+    renderTable();
+
+    const data = await fetchPrice(item.ticker);
+    if (data) {
+      item.name = data.name || item.name || item.ticker;
+      item.last_price = data.price;
+      item.last_change = data.change_pct;
+      item.status = '✅';
+
+      const alerts = checkAlerts(item, data);
+      for (const a of alerts) {
+        const key = item.ticker + '_' + a.slice(0, 15);
+        if (alertedToday[key] !== today) {
+          alertedToday[key] = today;
+          allAlerts.push(a);
+        }
+      }
+    } else {
+      item.status = '❌ エラー';
+    }
+  }
+
+  persist();
+  renderTable();
+
+  if (allAlerts.length > 0) {
+    for (const a of allAlerts) addLog('🚨 ' + a);
+    // Browser notification
+    if (Notification.permission === 'granted') {
+      new Notification('🚨 株価アラート', { body: allAlerts.join('\n') });
+    }
+  } else {
+    addLog(`✅ チェック完了 - シグナルなし（${watchlist.length}銘柄）`);
+  }
+
+  checking = false;
+  document.getElementById('checkBtn').disabled = watchlist.length === 0;
+  document.getElementById('checkBtn').textContent = '🔄 手動チェック';
+}
+
+// ============================================================
+//  Monitor Control
+// ============================================================
+function startMonitor() {
+  if (watchlist.length === 0) { alert('銘柄を追加してください'); return; }
+  // Request notification permission
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
+  monitoring = true;
+  updateBadge();
+  addLog('▶ 自動監視開始（2分間隔）');
+  runCheck();
+  intervalId = setInterval(runCheck, 120000);
+}
+function stopMonitor() {
+  monitoring = false;
+  if (intervalId) { clearInterval(intervalId); intervalId = null; }
+  updateBadge();
+  addLog('⏹ 自動監視停止');
+}
+function updateBadge() {
+  const b = document.getElementById('badge');
+  const start = document.getElementById('startBtn');
+  const stop = document.getElementById('stopBtn');
+  if (monitoring) {
+    b.className = 'badge badge-on'; b.textContent = '🟢 監視中';
+    start.style.display = 'none'; stop.style.display = '';
+  } else {
+    b.className = 'badge badge-off'; b.textContent = '⏹ 停止中';
+    start.style.display = ''; stop.style.display = 'none';
+  }
+}
+
+// ============================================================
+//  Modal
+// ============================================================
+function openAdd() {
+  document.getElementById('mTitle').innerHTML = '<span>＋</span> 銘柄追加';
+  document.getElementById('fTicker').value = '';
+  document.getElementById('fName').value = '';
+  document.getElementById('fPB').value = 0;
+  document.getElementById('fPA').value = 0;
+  document.getElementById('fDrop').value = -3;
+  document.getElementById('fRSI').value = 30;
+  document.getElementById('fVWAP').checked = true;
+  document.getElementById('fGC').checked = true;
+  document.getElementById('fBB').checked = true;
+  document.getElementById('fVol').value = 2;
+  document.getElementById('fIdx').value = -1;
+  document.getElementById('overlay').classList.add('active');
+  document.getElementById('fTicker').focus();
+}
+function openEdit(idx) {
+  const item = watchlist[idx];
+  const s = item.alert_settings || {};
+  document.getElementById('mTitle').innerHTML = '<span>✏️</span> 銘柄編集';
+  document.getElementById('fTicker').value = item.ticker.replace('.T', '');
+  document.getElementById('fName').value = item.name || '';
+  document.getElementById('fPB').value = s.alert_price_below || 0;
+  document.getElementById('fPA').value = s.alert_price_above || 0;
+  document.getElementById('fDrop').value = s.alert_drop_pct ?? -3;
+  document.getElementById('fRSI').value = s.alert_rsi ?? 30;
+  document.getElementById('fVWAP').checked = s.alert_vwap !== false;
+  document.getElementById('fGC').checked = s.alert_golden_cross !== false;
+  document.getElementById('fBB').checked = s.alert_bollinger !== false;
+  document.getElementById('fVol').value = s.alert_volume_spike ?? 2;
+  document.getElementById('fIdx').value = idx;
+  document.getElementById('overlay').classList.add('active');
+}
+function closeModal() { document.getElementById('overlay').classList.remove('active'); }
+
+function saveStock() {
+  let t = document.getElementById('fTicker').value.trim().toUpperCase();
+  if (!t) { alert('証券コードを入力してください'); return; }
+  if (!t.endsWith('.T')) t += '.T';
+
+  const data = {
+    ticker: t,
+    name: document.getElementById('fName').value.trim() || t.replace('.T', ''),
+    last_price: null, last_change: null, status: '待機',
+    alert_settings: {
+      alert_price_below: parseFloat(document.getElementById('fPB').value) || 0,
+      alert_price_above: parseFloat(document.getElementById('fPA').value) || 0,
+      alert_drop_pct: parseFloat(document.getElementById('fDrop').value) || -3,
+      alert_rsi: parseInt(document.getElementById('fRSI').value) || 30,
+      alert_vwap: document.getElementById('fVWAP').checked,
+      alert_golden_cross: document.getElementById('fGC').checked,
+      alert_bollinger: document.getElementById('fBB').checked,
+      alert_volume_spike: parseFloat(document.getElementById('fVol').value) || 2,
+    }
+  };
+
+  const idx = parseInt(document.getElementById('fIdx').value);
+  if (idx >= 0) {
+    data.last_price = watchlist[idx].last_price;
+    data.last_change = watchlist[idx].last_change;
+    data.status = watchlist[idx].status;
+    watchlist[idx] = data;
+    addLog(`✏️ ${data.name} を更新`);
+  } else {
+    watchlist.push(data);
+    addLog(`✅ ${data.name} を追加`);
+  }
+  persist();
+  renderTable();
+  closeModal();
+}
+
+function deleteStock(idx) {
+  const item = watchlist[idx];
+  if (!confirm(`${item.name || item.ticker} を削除しますか？`)) return;
+  watchlist.splice(idx, 1);
+  persist();
+  renderTable();
+  addLog(`🗑 ${item.name || item.ticker} を削除`);
+}
+
+// ============================================================
+//  Render Table
+// ============================================================
+function renderTable() {
+  const tbody = document.getElementById('tbody');
+  const empty = document.getElementById('emptyMsg');
+  document.getElementById('checkBtn').disabled = watchlist.length === 0 || checking;
+
+  if (watchlist.length === 0) {
+    tbody.innerHTML = '';
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+
+  tbody.innerHTML = watchlist.map((item, i) => {
+    const s = item.alert_settings || {};
+    const price = item.last_price != null ? '¥' + Number(item.last_price).toLocaleString() : '—';
+    const chg = item.last_change;
+    let chgStr = '—', chgCls = 'flat';
+    if (chg != null) {
+      chgStr = (chg >= 0 ? '+' : '') + chg.toFixed(2) + '%';
+      chgCls = chg > 0 ? 'up' : chg < 0 ? 'down' : 'flat';
+    }
+    const pb = s.alert_price_below > 0 ? '¥' + s.alert_price_below.toLocaleString() : '—';
+    const pa = s.alert_price_above > 0 ? '¥' + s.alert_price_above.toLocaleString() : '—';
+    const dp = s.alert_drop_pct < 0 ? s.alert_drop_pct + '%' : '—';
+    let techs = '';
+    if (s.alert_vwap) techs += '<span class="tag">VWAP</span>';
+    if (s.alert_golden_cross) techs += '<span class="tag">GC</span>';
+    if (s.alert_bollinger) techs += '<span class="tag">BB</span>';
+    if (s.alert_volume_spike > 0) techs += `<span class="tag">Vol${s.alert_volume_spike}x</span>`;
+
+    return `<tr>
+      <td><strong>${item.ticker}</strong></td>
+      <td>${item.name || '—'}</td>
+      <td style="font-variant-numeric:tabular-nums">${price}</td>
+      <td class="${chgCls}" style="font-variant-numeric:tabular-nums">${chgStr}</td>
+      <td>${pb}</td><td>${pa}</td><td>${dp}</td>
+      <td>${techs}</td>
+      <td>${item.status || '待機'}</td>
+      <td>
+        <button class="btn-sm btn-edit" onclick="openEdit(${i})">✏️</button>
+        <button class="btn-sm btn-del" onclick="deleteStock(${i})">🗑</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// ============================================================
+//  Init
+// ============================================================
+renderTable();
+</script>
+</body>
+</html>

@@ -141,10 +141,15 @@ function addLog(msg) {
 async function fetchPrice(ticker) {
   const code = ticker.replace('.T', '');
   const symbol = code + '.T';
-  // Use Yahoo Finance v8 chart API via public CORS proxies
+  const base1 = `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?interval=1d&range=3mo`;
+  const base2 = `https://query2.finance.yahoo.com/v8/finance/chart/${symbol}?interval=1d&range=3mo`;
+  // Direct first (localhost), then CORS proxies for GitHub Pages
   const urls = [
-    `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?interval=1d&range=3mo`,
-    `https://query2.finance.yahoo.com/v8/finance/chart/${symbol}?interval=1d&range=3mo`,
+    base1,
+    base2,
+    `https://corsproxy.io/?${encodeURIComponent(base1)}`,
+    `https://corsproxy.io/?${encodeURIComponent(base2)}`,
+    `https://api.allorigins.win/raw?url=${encodeURIComponent(base1)}`,
   ];
 
   for (const url of urls) {
@@ -201,24 +206,20 @@ function checkAlerts(item, d) {
   const chg = d.change_pct;
   const closes = d.closes || [];
 
-  // Price alerts
   if (s.alert_price_below > 0 && cur <= s.alert_price_below)
     alerts.push(`💰 指値（下限）| ${name} ¥${cur.toLocaleString()} ≤ ¥${s.alert_price_below.toLocaleString()}`);
   if (s.alert_price_above > 0 && cur >= s.alert_price_above)
     alerts.push(`💰 指値（上限）| ${name} ¥${cur.toLocaleString()} ≥ ¥${s.alert_price_above.toLocaleString()}`);
 
-  // Drop
   if (s.alert_drop_pct < 0 && chg <= s.alert_drop_pct)
     alerts.push(`🔻 急落 ${chg.toFixed(2)}% | ${name} ¥${cur.toLocaleString()}`);
 
-  // RSI
   if (s.alert_rsi > 0 && closes.length >= 15) {
     const rsi = calcRSI(closes, 14);
     if (rsi !== null && rsi <= s.alert_rsi)
       alerts.push(`📊 RSI ${rsi.toFixed(1)} | ${name} ¥${cur.toLocaleString()}`);
   }
 
-  // VWAP
   if (s.alert_vwap && closes.length >= 5 && d.volumes && d.highs && d.lows) {
     const vwap = calcVWAP(d.highs, d.lows, closes, d.volumes);
     if (vwap > 0) {
@@ -228,7 +229,6 @@ function checkAlerts(item, d) {
     }
   }
 
-  // Golden Cross
   if (s.alert_golden_cross && closes.length >= 27) {
     const ma5 = calcMA(closes, 5);
     const ma25 = calcMA(closes, 25);
@@ -240,14 +240,12 @@ function checkAlerts(item, d) {
     }
   }
 
-  // Bollinger
   if (s.alert_bollinger && closes.length >= 22) {
     const bb = calcBollinger(closes, 20, 2);
     if (bb && cur <= bb.lower)
       alerts.push(`📈 ボリンジャー下限 | ${name} ¥${cur.toLocaleString()}`);
   }
 
-  // Volume spike
   if (s.alert_volume_spike > 0 && d.volumes && d.volumes.length >= 10) {
     const vols = d.volumes;
     const avg = vols.slice(-10, -1).reduce((a, b) => a + b, 0) / 9;
@@ -344,7 +342,6 @@ async function runCheck() {
 
   if (allAlerts.length > 0) {
     for (const a of allAlerts) addLog('🚨 ' + a);
-    // Browser notification
     if (Notification.permission === 'granted') {
       new Notification('🚨 株価アラート', { body: allAlerts.join('\n') });
     }
@@ -362,7 +359,6 @@ async function runCheck() {
 // ============================================================
 function startMonitor() {
   if (watchlist.length === 0) { alert('銘柄を追加してください'); return; }
-  // Request notification permission
   if ('Notification' in window && Notification.permission === 'default') {
     Notification.requestPermission();
   }

@@ -8,17 +8,24 @@
   @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;600;700&display=swap');
   *{margin:0;padding:0;box-sizing:border-box}
   body{font-family:'Noto Sans JP',sans-serif;background:#0d1117;color:#c9d1d9;min-height:100vh}
-  .header{background:linear-gradient(135deg,#161b22,#1a1e2e);border-bottom:1px solid #30363d;padding:14px 20px;display:flex;align-items:center;justify-content:space-between}
+  .header{background:linear-gradient(135deg,#161b22,#1a1e2e);border-bottom:1px solid #30363d;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
   .header h1{font-size:19px;font-weight:700;color:#f0f6fc}.header h1 span{color:#e94560}
+  .header-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .badge{padding:4px 14px;border-radius:20px;font-size:13px;font-weight:600}
   .badge-off{background:#30363d;color:#8b949e}.badge-on{background:#1b4332;color:#52c41a}
-  .container{max-width:1100px;margin:0 auto;padding:16px}
-  .btn-bar{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .market-badge{padding:4px 12px;border-radius:20px;font-size:12px;font-weight:600}
+  .market-open{background:#1b3a2e;color:#3fb950;border:1px solid #238636}
+  .market-closed{background:#2d1e1e;color:#8b949e;border:1px solid #3d2020}
+  .market-lunch{background:#2a2515;color:#e3b341;border:1px solid #4a3b10}
+  .container{max-width:1200px;margin:0 auto;padding:16px}
+  .btn-bar{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
   .btn{padding:8px 18px;border:none;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;color:#fff;font-family:inherit;transition:all .15s}
   .btn:hover{filter:brightness(1.15)}.btn:active{transform:scale(.97)}
   .btn:disabled{opacity:.4;cursor:not-allowed}
   .btn-accent{background:#e94560}.btn-blue{background:#1f6feb}.btn-green{background:#238636}.btn-red{background:#8b2020}.btn-def{background:#21262d;border:1px solid #30363d;color:#c9d1d9}
   .spacer{flex:1}
+  select.btn-def{padding:8px 12px;outline:none;cursor:pointer}
+  .interval-label{font-size:12px;color:#8b949e;white-space:nowrap}
   .card{background:#161b22;border:1px solid #30363d;border-radius:8px;overflow-x:auto;margin-bottom:14px}
   table{width:100%;border-collapse:collapse;font-size:13px}
   thead th{background:#1c2333;color:#8b949e;font-weight:600;padding:10px;text-align:left;border-bottom:1px solid #30363d;white-space:nowrap;font-size:12px}
@@ -26,10 +33,16 @@
   tbody tr:hover{background:#1c2128}
   .up{color:#3fb950}.down{color:#f85149}.flat{color:#8b949e}
   .tag{display:inline-block;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:600;background:#1b4332;color:#3fb950;margin-right:3px}
+  .rsi-val{display:inline-block;padding:2px 6px;border-radius:4px;font-size:11px;font-weight:700}
+  .rsi-low{background:#1b3a2e;color:#3fb950}
+  .rsi-mid{background:#1c2333;color:#8b949e}
+  .rsi-high{background:#3d1a1a;color:#f85149}
   .btn-sm{padding:4px 8px;border:none;border-radius:4px;font-size:11px;cursor:pointer;font-family:inherit}
   .btn-edit{background:#1f6feb33;color:#58a6ff}.btn-edit:hover{background:#1f6feb55}
   .btn-del{background:#f8514933;color:#f85149}.btn-del:hover{background:#f8514955}
   .empty{text-align:center;padding:40px;color:#484f58;font-size:14px}
+  .ts{font-size:10px;color:#484f58}
+  .hl{font-size:11px}
   .log-box{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:12px}
   .log-box h3{font-size:13px;color:#8b949e;margin-bottom:8px}
   .log-content{background:#0d1117;border-radius:6px;padding:10px;height:150px;overflow-y:auto;font-family:Menlo,Consolas,monospace;font-size:12px;color:#7d8590;line-height:1.7}
@@ -54,7 +67,10 @@
 
 <div class="header">
   <h1>🏯 <span>東証</span> 株価監視アプリ</h1>
-  <div id="badge" class="badge badge-off">⏹ 停止中</div>
+  <div class="header-right">
+    <div id="marketBadge" class="market-badge market-closed">─ 市場確認中</div>
+    <div id="badge" class="badge badge-off">⏹ 停止中</div>
+  </div>
 </div>
 
 <div class="container">
@@ -62,6 +78,14 @@
     <button class="btn btn-accent" onclick="openAdd()">＋ 銘柄追加</button>
     <button class="btn btn-blue" id="checkBtn" onclick="manualCheck()" disabled>🔄 手動チェック</button>
     <div class="spacer"></div>
+    <span class="interval-label">更新間隔:</span>
+    <select id="intervalSel" class="btn btn-def">
+      <option value="15">15秒</option>
+      <option value="30">30秒</option>
+      <option value="60" selected>1分</option>
+      <option value="120">2分</option>
+      <option value="300">5分</option>
+    </select>
     <button class="btn btn-green" id="startBtn" onclick="startMonitor()">▶ 自動監視</button>
     <button class="btn btn-red" id="stopBtn" onclick="stopMonitor()" style="display:none">⏹ 停止</button>
   </div>
@@ -70,7 +94,7 @@
     <table>
       <thead><tr>
         <th>コード</th><th>銘柄名</th><th>現在値</th><th>前日比</th>
-        <th>下限</th><th>上限</th><th>下落率</th><th>テクニカル</th><th>状態</th><th>操作</th>
+        <th>高値</th><th>安値</th><th>RSI</th><th>テクニカル</th><th>更新</th><th>状態</th><th>操作</th>
       </tr></thead>
       <tbody id="tbody"></tbody>
     </table>
@@ -81,7 +105,7 @@
     <h3>📋 ログ</h3>
     <div id="logDiv" class="log-content"><span style="color:#484f58">まだログはありません</span></div>
   </div>
-  <div class="footer">株価データはYahoo Finance経由（15〜20分遅延あり）・投資判断は自己責任で</div>
+  <div class="footer">株価データはYahoo Finance経由（約20分遅延）・投資判断は自己責任で</div>
 </div>
 
 <!-- Modal -->
@@ -118,6 +142,7 @@ let watchlist = JSON.parse(localStorage.getItem(STORAGE) || '[]');
 let logs = [];
 let monitoring = false;
 let intervalId = null;
+let marketClockId = null;
 let checking = false;
 let alertedToday = {};
 
@@ -136,7 +161,38 @@ function addLog(msg) {
 }
 
 // ============================================================
-//  Yahoo Finance API (cors proxy)
+//  Market Hours (TSE: 9:00-11:30 / 12:30-15:30 JST)
+// ============================================================
+function getMarketStatus() {
+  const now = new Date();
+  // Convert to JST (UTC+9)
+  const jst = new Date(now.getTime() + (9 * 60 + now.getTimezoneOffset()) * 60000);
+  const day = jst.getDay(); // 0=Sun, 6=Sat
+  if (day === 0 || day === 6) return 'closed';
+  const t = jst.getHours() * 60 + jst.getMinutes();
+  if (t >= 540 && t < 690) return 'open';   // 9:00-11:30
+  if (t >= 690 && t < 750) return 'lunch';  // 11:30-12:30
+  if (t >= 750 && t < 930) return 'open';   // 12:30-15:30
+  return 'closed';
+}
+
+function updateMarketBadge() {
+  const status = getMarketStatus();
+  const el = document.getElementById('marketBadge');
+  if (status === 'open') {
+    el.className = 'market-badge market-open';
+    el.textContent = '🟢 市場オープン';
+  } else if (status === 'lunch') {
+    el.className = 'market-badge market-lunch';
+    el.textContent = '🟡 昼休み';
+  } else {
+    el.className = 'market-badge market-closed';
+    el.textContent = '🔴 市場クローズ';
+  }
+}
+
+// ============================================================
+//  Yahoo Finance API (with CORS proxies)
 // ============================================================
 async function fetchPrice(ticker) {
   const code = ticker.replace('.T', '');
@@ -171,22 +227,37 @@ async function fetchPrice(ticker) {
 
       if (closes.length < 2) continue;
 
-      const cur = closes[closes.length - 1];
-      const prev = closes[closes.length - 2];
-      const chg = ((cur - prev) / prev) * 100;
+      // Use regularMarketPrice for near real-time price (~20min delay)
+      // This is more current than the last daily candle close
+      const cur = meta.regularMarketPrice || closes[closes.length - 1];
+      const prevClose = meta.regularMarketPreviousClose || closes[closes.length - 2];
+      const chgPct = meta.regularMarketChangePercent != null
+        ? meta.regularMarketChangePercent
+        : ((cur - prevClose) / prevClose) * 100;
+
+      // Today's high/low from meta (more current than historical candles)
+      const dayHigh = meta.regularMarketDayHigh || highs[highs.length - 1];
+      const dayLow  = meta.regularMarketDayLow  || lows[lows.length - 1];
+      const dayVol  = meta.regularMarketVolume  || volumes[volumes.length - 1];
+
+      // Last updated timestamp
+      const updatedAt = meta.regularMarketTime
+        ? new Date(meta.regularMarketTime * 1000).toLocaleTimeString('ja-JP', {hour:'2-digit', minute:'2-digit'})
+        : null;
 
       return {
-        name: meta.shortName || meta.symbol || symbol,
+        name: meta.shortName || meta.longName || meta.symbol || symbol,
         price: Math.round(cur * 10) / 10,
-        change_pct: Math.round(chg * 100) / 100,
-        prev_close: prev,
-        high: highs[highs.length - 1],
-        low: lows[lows.length - 1],
-        volume: volumes[volumes.length - 1],
+        change_pct: Math.round(chgPct * 100) / 100,
+        prev_close: prevClose,
+        high: dayHigh,
+        low: dayLow,
+        volume: dayVol,
         closes: closes,
         volumes: volumes,
         highs: highs,
         lows: lows,
+        updatedAt: updatedAt,
       };
     } catch (e) {
       continue;
@@ -196,7 +267,7 @@ async function fetchPrice(ticker) {
 }
 
 // ============================================================
-//  Alert Logic (with full history data)
+//  Alert Logic
 // ============================================================
 function checkAlerts(item, d) {
   const alerts = [];
@@ -302,6 +373,8 @@ function calcBollinger(closes, period, std) {
 // ============================================================
 //  Check Cycle
 // ============================================================
+function manualCheck() { runCheck(); }
+
 async function runCheck() {
   if (checking) return;
   checking = true;
@@ -322,6 +395,11 @@ async function runCheck() {
       item.name = data.name || item.name || item.ticker;
       item.last_price = data.price;
       item.last_change = data.change_pct;
+      item.last_high = data.high;
+      item.last_low = data.low;
+      item.last_rsi = (data.closes && data.closes.length >= 15)
+        ? calcRSI(data.closes, 14) : null;
+      item.updated_at = data.updatedAt;
       item.status = '✅';
 
       const alerts = checkAlerts(item, data);
@@ -362,18 +440,21 @@ function startMonitor() {
   if ('Notification' in window && Notification.permission === 'default') {
     Notification.requestPermission();
   }
+  const sec = parseInt(document.getElementById('intervalSel').value);
   monitoring = true;
   updateBadge();
-  addLog('▶ 自動監視開始（2分間隔）');
+  addLog(`▶ 自動監視開始（${sec}秒間隔）`);
   runCheck();
-  intervalId = setInterval(runCheck, 120000);
+  intervalId = setInterval(runCheck, sec * 1000);
 }
+
 function stopMonitor() {
   monitoring = false;
   if (intervalId) { clearInterval(intervalId); intervalId = null; }
   updateBadge();
   addLog('⏹ 自動監視停止');
 }
+
 function updateBadge() {
   const b = document.getElementById('badge');
   const start = document.getElementById('startBtn');
@@ -433,7 +514,8 @@ function saveStock() {
   const data = {
     ticker: t,
     name: document.getElementById('fName').value.trim() || t.replace('.T', ''),
-    last_price: null, last_change: null, status: '待機',
+    last_price: null, last_change: null, last_high: null, last_low: null,
+    last_rsi: null, updated_at: null, status: '待機',
     alert_settings: {
       alert_price_below: parseFloat(document.getElementById('fPB').value) || 0,
       alert_price_above: parseFloat(document.getElementById('fPA').value) || 0,
@@ -450,6 +532,10 @@ function saveStock() {
   if (idx >= 0) {
     data.last_price = watchlist[idx].last_price;
     data.last_change = watchlist[idx].last_change;
+    data.last_high = watchlist[idx].last_high;
+    data.last_low = watchlist[idx].last_low;
+    data.last_rsi = watchlist[idx].last_rsi;
+    data.updated_at = watchlist[idx].updated_at;
     data.status = watchlist[idx].status;
     watchlist[idx] = data;
     addLog(`✏️ ${data.name} を更新`);
@@ -495,22 +581,34 @@ function renderTable() {
       chgStr = (chg >= 0 ? '+' : '') + chg.toFixed(2) + '%';
       chgCls = chg > 0 ? 'up' : chg < 0 ? 'down' : 'flat';
     }
-    const pb = s.alert_price_below > 0 ? '¥' + s.alert_price_below.toLocaleString() : '—';
-    const pa = s.alert_price_above > 0 ? '¥' + s.alert_price_above.toLocaleString() : '—';
-    const dp = s.alert_drop_pct < 0 ? s.alert_drop_pct + '%' : '—';
+    const high = item.last_high != null ? '¥' + Number(item.last_high).toLocaleString() : '—';
+    const low  = item.last_low  != null ? '¥' + Number(item.last_low).toLocaleString()  : '—';
+
+    let rsiHtml = '—';
+    if (item.last_rsi != null) {
+      const r = item.last_rsi;
+      const cls = r <= 30 ? 'rsi-low' : r >= 70 ? 'rsi-high' : 'rsi-mid';
+      rsiHtml = `<span class="rsi-val ${cls}">${r.toFixed(1)}</span>`;
+    }
+
     let techs = '';
     if (s.alert_vwap) techs += '<span class="tag">VWAP</span>';
     if (s.alert_golden_cross) techs += '<span class="tag">GC</span>';
     if (s.alert_bollinger) techs += '<span class="tag">BB</span>';
     if (s.alert_volume_spike > 0) techs += `<span class="tag">Vol${s.alert_volume_spike}x</span>`;
 
+    const ts = item.updated_at ? `<span class="ts">${item.updated_at}</span>` : '—';
+
     return `<tr>
-      <td><strong>${item.ticker}</strong></td>
+      <td><strong>${item.ticker.replace('.T','')}</strong></td>
       <td>${item.name || '—'}</td>
-      <td style="font-variant-numeric:tabular-nums">${price}</td>
+      <td style="font-variant-numeric:tabular-nums;font-weight:600">${price}</td>
       <td class="${chgCls}" style="font-variant-numeric:tabular-nums">${chgStr}</td>
-      <td>${pb}</td><td>${pa}</td><td>${dp}</td>
-      <td>${techs}</td>
+      <td class="up hl">${high}</td>
+      <td class="down hl">${low}</td>
+      <td>${rsiHtml}</td>
+      <td>${techs || '—'}</td>
+      <td>${ts}</td>
       <td>${item.status || '待機'}</td>
       <td>
         <button class="btn-sm btn-edit" onclick="openEdit(${i})">✏️</button>
@@ -523,6 +621,8 @@ function renderTable() {
 // ============================================================
 //  Init
 // ============================================================
+updateMarketBadge();
+marketClockId = setInterval(updateMarketBadge, 30000); // update market status every 30s
 renderTable();
 </script>
 </body>
